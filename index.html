@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stackly Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script>window.react = window.React;</script>
+    <script src="https://unpkg.com/lucide-react@0.294.0/dist/umd/lucide-react.js"></script>
+    <script type="text/babel" data-presets="react">
+        const { useState, useEffect, useRef, createContext, useContext } = React;
+        const { createRoot } = ReactDOM;
+        const LucideIcons = LucideReact;
+
+        const { ChevronDown, ChevronRight, ChevronLeft, Undo2, Redo2, Eye, Send, X, Image: ImageIcon, Plus, Play, RectangleHorizontal, Video, AlignLeft, PaintBucket, FlipHorizontal, FlipVertical, Circle, Search, Mic, Type, MousePointer2, Minus, AppWindow, Columns, Heading, Heart, Menu, ShoppingCart, UserCircle2, Mail, Globe, Save, Facebook, Youtube, Instagram, Twitter, Linkedin } = LucideIcons;
+
+        // Mock Next.js Navigation
+        const NavigationContext = createContext({ pathname: '/', setPathname: () => {} });
+        
+        function NavigationProvider({ children }) {
+            const [pathname, setPathname] = useState('/');
+            return <NavigationContext.Provider value={{ pathname, setPathname }}>{children}</NavigationContext.Provider>;
+        }
+
+        const usePathname = () => useContext(NavigationContext).pathname;
+
+        const Link = ({href, children, className, onClick, ...props}) => {
+            const { setPathname } = useContext(NavigationContext);
+            return (
+                <a 
+                    href={href} 
+                    className={className} 
+                    onClick={(e) => {
+                        e.preventDefault();
+                        setPathname(href + '?t=' + Date.now());
+                        if (onClick) onClick(e);
+                    }} 
+                    {...props}
+                >
+                    {children}
+                </a>
+            );
+        };
+        const Image = ({src, alt, width, height, className, unoptimized}) => <img src={src} alt={alt} width={width} height={height} className={className} />;
+
+
+
+const defaultElements = {
+  "btn-1": {
+    id: "btn-1",
+    type: "button",
+    label: "Upload or Browser Library",
+    link: "#",
+    opacity: 100,
+    buttonStyle: "square",
+    position: "20"
+  },
+  "btn-2": {
+    id: "btn-2",
+    type: "button",
+    label: "Upload or Browser Library",
+    link: "#",
+    opacity: 100,
+    buttonStyle: "square",
+    position: "20"
+  },
+  "btn-3": {
+    id: "btn-3",
+    type: "button",
+    label: "Upload or Browser Library",
+    link: "#",
+    opacity: 100,
+    buttonStyle: "square",
+    position: "20"
+  }
+};
+
+const BuilderContext = createContext(undefined);
+
+function BuilderProvider({ children }) {
+  const [elements, setElements] = useState(defaultElements);
+  const [activeElementId, setActiveElementId] = useState(null);
+  
+  const [historyStack, setHistoryStack] = useState([defaultElements]);
+  const [futureStack, setFutureStack] = useState([]);
+
+  const pushState = (newState) => {
+    setHistoryStack((prev) => [...prev, newState]);
+    setFutureStack([]); // Clear redos
+  };
+
+  const updateElement = (id, updates) => {
+    const el = elements[id];
+    if (!el) return;
+    
+    const updatedElements = {
+      ...elements,
+      [id]: { ...el, ...updates }
+    };
+    
+    setElements(updatedElements);
+    
+    // Save full snap for history logic (a robust app would debounce this)
+    pushState(updatedElements);
+  };
+
+  const undo = () => {
+    if (historyStack.length > 1) {
+      const current = historyStack[historyStack.length - 1];
+      const previous = historyStack[historyStack.length - 2];
+      
+      setFutureStack((prev) => [current, ...prev]);
+      setHistoryStack((prev) => prev.slice(0, prev.length - 1));
+      setElements(previous);
+    }
+  };
+
+  const redo = () => {
+    if (futureStack.length > 0) {
+      const next = futureStack[0];
+      setHistoryStack((prev) => [...prev, next]);
+      setFutureStack((prev) => prev.slice(1));
+      setElements(next);
+    }
+  };
+
+  return (
+    <BuilderContext.Provider value={{ elements, activeElementId, setActiveElementId, updateElement, undo, redo, historyStack, futureStack }}>
+      {children}
+    </BuilderContext.Provider>
+  );
+}
+
+function useBuilder() {
+  const context = useContext(BuilderContext);
+  if (context === undefined) {
+    throw new Error("useBuilder must be used within a BuilderProvider");
+  }
+  return context;
+}
+
+
+
+
+
+
+const toggleCategory = (idx) => {
+    setOpenCategories(prev =>
+      prev.includes(idx) ? prev.filter(i => i !== idx) : [...prev, idx]
+    );
+  };
+
+  return (
+    <>
+      {isOpen && (
+        <div 
+          className="fixed inset-0 bg-black/40 z-20 lg:hidden"
+          onClick={() => setIsOpen(false)}
+        />
+      )}
+      <aside className={`absolute lg:relative z-30 h-full w-[240px] lg:w-[185px] bg-[#1A2B4C] text-white flex flex-col shrink-0 transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} shadow-[2px_0_10px_rgba(0,0,0,0.1)] lg:rounded-tr-[2.5rem] lg:mt-[-10px] lg:pt-[10px]`}>
+        
+        <button 
+          onClick={() => setIsOpen(!isOpen)}
+          className="lg:hidden absolute -right-8 top-1/2 -translate-y-1/2 bg-[#1A2B4C] text-white p-1.5 rounded-r-md shadow-md border border-l-0 border-[#4E627C] cursor-pointer flex items-center justify-center w-8 h-12"
+        >
+          {isOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+        </button>
+
+        <div className="flex flex-col h-full w-full pl-4 pr-4">
+
+      {/* Tabs */}
+      <div className="flex items-center pt-8 pb-4">
+        <button
+          onClick={() => setActiveTab('Blocks')}
+          className={`pb-1 text-sm font-semibold cursor-pointer ${activeTab === 'Blocks' ? 'text-white border-b-2 border-white' : 'text-[#8495A5] border-b-2 border-transparent hover:text-white'}`}
+        >
+          Blocks
+        </button>
+        <span className="text-[#4E627C] mx-2 mb-1">|</span>
+        <button
+          onClick={() => setActiveTab('Pages')}
+          className={`pb-1 text-sm font-medium cursor-pointer ${activeTab === 'Pages' ? 'text-white border-b border-[#4E627C]' : 'text-[#8495A5] border-b border-[#4E627C] hover:text-white'}`}
+        >
+          Pages
+        </button>
+      </div>
+
+      {/* Search */}
+      <div className="py-2 mb-4">
+        <div className="bg-[#F6F4EB] rounded-[10px] flex items-center px-3 py-2">
+          <Search className="w-4 h-4 text-[#517AA5] mr-2 shrink-0" strokeWidth={2} />
+          <input
+            type="text"
+            placeholder="Search Blocks..."
+            className="bg-transparent border-none outline-none w-full text-xs font-medium text-[#517AA5] placeholder:text-[#517AA5]/70"
+          />
+          <Mic className="w-4 h-4 text-[#517AA5] ml-1 shrink-0" strokeWidth={2} />
+        </div>
+      </div>
+
+      {/* Sidebar Content Area */}
+      <div className="flex-1 overflow-y-auto no-scrollbar pb-3 pr-2 -mr-2">
+        {activeTab === 'Blocks' ? (
+          /* Blocks Content */
+          <>
+            {blockCategories.map((cat, idx) => {
+              const isOpen = openCategories.includes(idx);
+              return (
+                <div key={idx} className="mb-6">
+                  <div
+                    className="flex items-center justify-between cursor-pointer mb-3.5"
+                    onClick={() => toggleCategory(idx)}
+                  >
+                    <span className="font-semibold text-[15px]">{cat.title}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-white transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                      strokeWidth={2}
+                    />
+                  </div>
+
+                  {isOpen && (
+                    <>
+                      <div className="grid grid-cols-3 gap-2">
+                        {cat.blocks.map((block, bIdx) => (
+                          <div
+                            key={bIdx}
+                            onClick={() => addBlock(block.name)}
+                            className="bg-[#FAF8ED] rounded-xl flex flex-col items-center justify-center pt-2 pb-1.5 cursor-pointer shadow-sm border border-[#E8E6DB] hover:ring-2 hover:ring-[#517AA5] hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+                          >
+                            {block.icon}
+                            <span className="text-[10px] font-semibold text-[#517AA5]">{block.name}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {idx === 0 && (
+                        <div className="mt-4 bg-[#F6F4EB] rounded-[8px] p-[3px] flex items-center">
+                          <button 
+                            onClick={() => setSubTab('all')}
+                            className={`flex-[1.5] text-[11px] font-semibold py-[6px] rounded-[6px] transition-colors cursor-pointer ${subTab === 'all' ? 'bg-white text-[#517AA5] shadow-sm' : 'text-[#8495A5] hover:text-[#517AA5] bg-transparent'}`}
+                          >
+                            All Bosie
+                          </button>
+                          <button 
+                            onClick={() => setSubTab('next')}
+                            className={`flex-1 text-[11px] font-semibold py-[6px] rounded-[6px] transition-colors cursor-pointer ${subTab === 'next' ? 'bg-white text-[#517AA5] shadow-sm' : 'text-[#8495A5] hover:text-[#517AA5] bg-transparent'}`}
+                          >
+                            Next
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        ) : (
+          /* Pages Content */
+          <div className="flex flex-col gap-3">
+            <div className="bg-[#1A2B4C] border border-[#4E627C] rounded-lg p-3 cursor-pointer hover:bg-[#1f345c] hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300">
+              <span className="text-sm font-medium text-white">Home Page</span>
+            </div>
+            <div className="bg-[#1A2B4C] border border-[#4E627C] rounded-lg p-3 cursor-pointer hover:bg-[#1f345c] hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300">
+              <span className="text-sm font-medium text-[#8495A5]">About Us</span>
+            </div>
+            <div className="bg-[#1A2B4C] border border-[#4E627C] rounded-lg p-3 cursor-pointer hover:bg-[#1f345c] hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300">
+              <span className="text-sm font-medium text-[#8495A5]">Contact</span>
+            </div>
+            <button className="text-sm font-semibold text-[#517AA5] border border-dashed border-[#517AA5] rounded-lg py-2 mt-4 hover:bg-[#517AA5]/10 hover:shadow-sm active:scale-95 transition-all duration-300">
+              + Add New Page
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Help Button */}
+      <div className="pb-6 bg-[#1A2B4C]">
+        <button 
+          onClick={() => alert('Help Center opened!')}
+          className="cursor-pointer flex items-center justify-between w-full rounded-xl bg-[#F5F2DF] px-4 py-2 text-[#517AA5] shadow-sm hover:bg-[#EBE7Ce] hover:scale-105 hover:shadow-md active:scale-95 transition-all duration-300"
+        >
+          <div className="flex items-center gap-2">
+            <svg width="18" height="22" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M9 3C6 3 5 5 5 7V17C5 20 7 21 9 21H13C16 21 18 10 18 8C18 5 16 3 13 3H9Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+
+            <span className="text-[15px] font-semibold">Help</span>
+          </div>
+
+          <Circle className="h-[18px] w-[18px] opacity-70" strokeWidth={2} />
+        </button>
+      </div>
+
+        </div>
+      </aside>
+    </>
+  );
+};
+
+
+
+
+
+
+const productItems = [
+  "PREMIUM TEMPLATES",
+  "UI KITS",
+  "WORDPRESS THEMES",
+  "FREE ASSETS",
+];
+
+const categoryItems = [
+  "LANDING PAGE",
+  "DASHBOARD",
+  "PORTFOLIO",
+  "FOOD",
+  "TRAVEL",
+  "REAL ESTATE",
+  "HOTEL",
+  "BLOG",
+  "EDUCATION",
+  "NEWSPAPER",
+  "PHOTOGRAPHY",
+];
+
+function Navbar() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [productsOpen, setProductsOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const navRef = useRef(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (navRef.current && !navRef.current.contains(event.target)) {
+        setProductsOpen(false);
+        setCategoriesOpen(false);
+        setProfileOpen(false);
+        setMobileOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    setProductsOpen(false);
+    setCategoriesOpen(false);
+    setProfileOpen(false);
+    setMobileOpen(false);
+  }, [pathname]);
+
+  return (
+    <nav ref={navRef} className="sticky top-0 z-50 bg-[#06224C] border-b border-white/10 shadow-sm">
+      <div className="max-w-[1240px] mx-auto px-6 lg:px-10 py-3 w-full flex items-center justify-between gap-2 md:gap-8">
+        <div className="flex items-center gap-2 md:gap-8">
+          <button
+            type="button"
+            className="lg:hidden text-white p-1 cursor-pointer"
+            aria-label="Toggle mobile menu"
+            onClick={() => {
+              setMobileOpen((prev) => !prev);
+              setProductsOpen(false);
+              setCategoriesOpen(false);
+              setProfileOpen(false);
+            }}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+
+          <Link
+            href="/"
+            className="bg-white px-2 md:px-4 py-2 md:py-3 rounded-[60%] flex items-center justify-center shadow-md transition hover:scale-95 min-w-[75px] md:min-w-[90px] aspect-[2/1]"
+          >
+            <Image
+              src="./public/stackly-logo1.png"
+              alt="Stackly Logo"
+              width={100}
+              height={24}
+              unoptimized
+              className="h-3 md:h-5 w-auto object-contain"
+            />
+          </Link>
+
+          <div className="hidden lg:flex gap-x-4 xl:gap-x-8 text-[13px] font-bold text-white uppercase tracking-wide items-center flex-wrap">
+            <Link href="/" className="hover:text-blue-300 transition whitespace-nowrap">
+              Home
+            </Link>
+            <Link href="/page-not-found" className="hover:text-blue-300 transition whitespace-nowrap">
+              About Us
+            </Link>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setProductsOpen((prev) => !prev);
+                  setCategoriesOpen(false);
+                  setProfileOpen(false);
+                }}
+                className="flex items-center gap-1.5 hover:text-blue-300 transition whitespace-nowrap cursor-pointer"
+              >
+                Our Products
+                <ChevronDown className={`h-3 w-3 transition-transform ${productsOpen ? "rotate-180" : ""}`} />
+              </button>
+              {productsOpen && (
+                <div className="absolute left-0 top-full mt-2 w-64 bg-white rounded-xl shadow-2xl z-[100] py-3 border border-gray-100">
+                  {productItems.map((item) => (
+                    <Link
+                      key={item}
+                      href="/page-not-found"
+                      className="block px-5 py-2.5 text-gray-800 text-[11px] font-black hover:bg-blue-50 hover:text-blue-600 border-b border-gray-50 last:border-b-0"
+                    >
+                      {item}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoriesOpen((prev) => !prev);
+                  setProductsOpen(false);
+                  setProfileOpen(false);
+                }}
+                className="flex items-center gap-1.5 hover:text-blue-300 transition whitespace-nowrap cursor-pointer"
+              >
+                Categories
+                <ChevronDown className={`h-3 w-3 transition-transform ${categoriesOpen ? "rotate-180" : ""}`} />
+              </button>
+              {categoriesOpen && (
+                <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl shadow-2xl z-[100] border border-gray-100 py-2">
+                  {categoryItems.map((item) => (
+                    <Link
+                      key={item}
+                      href="/page-not-found"
+                      className="block px-5 py-2.5 text-gray-900 text-[11px] font-black hover:bg-blue-50 border-b border-gray-50 last:border-b-0"
+                    >
+                      {item}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Link href="/page-not-found" className="hover:text-blue-300 transition whitespace-nowrap">
+              Contact
+            </Link>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
+          <button
+            type="button"
+            className="relative flex items-center gap-1 border border-white/30 rounded-full px-2 md:px-4 py-1.5 text-white text-[10px] md:text-xs font-semibold hover:bg-white/10 transition cursor-pointer"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Cart</span>
+          </button>
+
+          <button
+            type="button"
+            className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center bg-white rounded-full text-red-500 hover:bg-gray-100 transition shadow-sm cursor-pointer"
+            aria-label="Wishlist"
+          >
+            <Heart className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center bg-white rounded-full text-[#06224C] hover:bg-gray-200 transition shadow-sm cursor-pointer"
+            aria-label="Search"
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="User Profile"
+              onClick={() => {
+                setProfileOpen((prev) => !prev);
+                setProductsOpen(false);
+                setCategoriesOpen(false);
+              }}
+              className="w-8 h-8 md:w-9 md:h-9 rounded-full border-2 border-white/40 overflow-hidden cursor-pointer"
+            >
+              <Image
+                src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80"
+                alt="User Profile"
+                width={36}
+                height={36}
+                unoptimized
+                className="w-full h-full object-cover"
+              />
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 top-full mt-3 w-48 bg-white rounded-xl shadow-2xl z-[100] py-2 border border-gray-100 text-left">
+                <div className="px-4 py-2 border-b border-gray-50 mb-1">
+                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">User Menu</p>
+                </div>
+                <Link
+                  href="/page-not-found"
+                  className="flex items-center gap-2 px-4 py-2.5 text-gray-700 text-[11px] font-black hover:bg-blue-50 hover:text-blue-600"
+                >
+                  <UserCircle2 className="h-3.5 w-3.5" />
+                  ACCOUNT
+                </Link>
+                <Link
+                  href="/page-not-found"
+                  className="flex items-center gap-2 px-4 py-2.5 text-gray-700 text-[11px] font-black hover:bg-blue-50 hover:text-blue-600"
+                >
+                  <UserCircle2 className="h-3.5 w-3.5" />
+                  SETTINGS
+                </Link>
+                <div className="border-t border-gray-50 mt-1">
+                  <Link
+                    href="/page-not-found"
+                    className="flex items-center gap-2 px-4 py-2.5 text-red-500 text-[11px] font-black hover:bg-red-50"
+                  >
+                    <UserCircle2 className="h-3.5 w-3.5" />
+                    LOGOUT
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <div className="lg:hidden mt-3 border-t border-white/10 pt-3 flex flex-col gap-2 text-white text-sm font-semibold">
+          <Link href="/" className="px-2 py-1.5 hover:text-blue-300">
+            Home
+          </Link>
+          <Link href="/page-not-found" className="px-2 py-1.5 hover:text-blue-300">
+            About Us
+          </Link>
+          <Link href="/page-not-found" className="px-2 py-1.5 hover:text-blue-300">
+            Our Products
+          </Link>
+          <Link href="/page-not-found" className="px-2 py-1.5 hover:text-blue-300">
+            Categories
+          </Link>
+          <Link href="/page-not-found" className="px-2 py-1.5 hover:text-blue-300">
+            Contact
+          </Link>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+function Footer() {
+    const [email, setEmail] = React.useState("");
+    const [emailError, setEmailError] = React.useState("");
+
+    function handleEmailSubmit(e) {
+        e.preventDefault();
+
+        if (!email.trim()) {
+            setEmailError("Please enter your email");
+            return;
+        }
+
+        // clear input
+        setEmail("");
+        setEmailError("");
+
+        // show success message
+        alert("Thank you for subscribing!");
+    }
+
+    return (
+      <footer className="grow bg-[#051b3b] text-white py-12">
+        <div className="max-w-[1200px] mx-auto px-6">
+ 
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
+ 
+            {/* Column 1 */}
+            <div className="flex flex-col gap-8 md:col-span-1">
+ 
+ 
+              <form
+                onSubmit={handleEmailSubmit}
+                className="max-w-[260px] flex flex-col items-start gap-1"
+              >
+                <div className="flex items-center gap-2 w-full">
+                  {/* INPUT */}
+                  <div className="flex-grow relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm w-4 h-4" />
+ 
+                    <input
+                      type="text"
+                      placeholder="Your email"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (emailError) setEmailError("");
+                      }}
+                      className={`w-full pl-9 pr-4 py-2.5 rounded-full bg-white text-black text-sm outline-none
+      placeholder-gray-700 border border-gray-700 shadow-sm
+      focus:shadow-md focus:ring-2
+      ${emailError
+                          ? "ring-2 ring-red-500 focus:ring-red-500 border-red-500"
+                          : "focus:ring-blue-400 focus:border-blue-400"}`}
+                    />
+                  </div>
+ 
+                  {/* BUTTON */}
+                  <button
+                    type="submit"
+                    className="text-white hover:text-blue-300 transition group shrink-0"
+                  >
+                    <Send className="text-lg w-5 h-5 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+                  </button>
+                </div>
+                {emailError && (
+                  <span className="text-red-400 text-xs ml-3 font-medium">{emailError}</span>
+                )}
+              </form>
+ 
+              {/* ADDRESS */}
+              <div className="text-[13px] text-white/80 leading-relaxed space-y-1">
+                <h4 className="font-bold text-white mb-3 text-[15px]">Headquarters</h4>
+                <p>MMR Complex, Salem,</p>
+                <p>Tamil Nadu 636008</p>
+              </div>
+ 
+            </div>
+ 
+            {/* PRODUCT */}
+            <div className="flex flex-col gap-4">
+              <h3 className="font-bold text-white text-[18px]">Product</h3>
+              <ul className="flex flex-col gap-3 text-[15px] text-white">
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Features
+                </Link>
+ 
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Templates
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Pricing
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Changelog
+                </Link>
+              </ul>
+ 
+            </div>
+ 
+            {/* RESOURCES */}
+            <div className="flex flex-col gap-4">
+              <h3 className="font-bold text-white text-[18px]">Resources</h3>
+              <ul className="flex flex-col gap-3 text-[15px] text-white">
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Documentation
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  API Reference
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Blog
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Status
+                </Link>
+              </ul>
+            </div>
+ 
+            {/* COMPANY */}
+            <div className="flex flex-col gap-4">
+              <h3 className="font-bold text-white text-[18px]">Company</h3>
+              <ul className="flex flex-col gap-3 text-[15px] text-white">
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  About
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Privacy Policy
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Terms of Service
+                </Link>
+                <Link href="/page-not-found" className="transition-all duration-300 hover:text-gray-300 hover:translate-x-1 cursor-pointer">
+                  Contact
+                </Link>
+              </ul>
+            </div>
+ 
+            {/* LOGO + ABOUT */}
+            <div className="flex flex-col gap-6 items-start md:items-end text-left md:text-right">
+              <div className="flex flex-col gap-3">
+                <Link
+                  href="/"
+                  className="flex h-10 w-fit items-center justify-center rounded-[50%] bg-white px-4 transition hover:scale-105"
+                >
+                  <img src="./public/stackly-logo1.png" alt="Stackly logo" className="h-[18px] w-auto" />
+                </Link>
+              </div>
+ 
+              <p className="text-[14px] text-white/70 max-w-[220px]">
+                The <strong className="text-white">NO-CODE</strong> website builder for everyone. Powered by AWS infrastructure, built by  <strong className="text-white">The Stackly team.</strong>
+              </p>
+            </div>
+ 
+          </div>
+ 
+          {/* DIVIDER */}
+          <div className="w-full h-px bg-white/10 mb-8"></div>
+ 
+          {/* BOTTOM */}
+          <div className="flex flex-col md:flex-row justify-between items-center gap-6">
+ 
+            {/* ✅ UPDATED SOCIAL ICONS */}
+            <div className="bg-white rounded-full px-5 py-2.5 flex items-center gap-4 text-[#051b3b]">
+ 
+              <a
+                href="https://www.facebook.com/thestackly/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Stackly on Facebook"
+                className="hover:scale-110 hover:text-blue-600 transition"
+              >
+                <Facebook size={14} aria-hidden="true" />
+              </a>
+ 
+              <a
+                href="https://www.youtube.com/@TheStackly"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Stackly on YouTube"
+                className="hover:scale-110 hover:text-red-600 transition"
+              >
+                <Youtube size={14} aria-hidden="true" />
+              </a>
+ 
+              <a
+                href="https://www.instagram.com/the_stackly/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Stackly on Instagram"
+                className="hover:scale-110 hover:text-pink-600 transition"
+              >
+                <Instagram size={14} aria-hidden="true" />
+              </a>
+ 
+              <a
+                href="https://x.com/the_stackly"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Stackly on X (Twitter)"
+                className="hover:scale-110 hover:text-black transition"
+              >
+                <Twitter size={14} aria-hidden="true" />
+              </a>
+ 
+              <a
+                href="https://www.linkedin.com/company/the-stackly"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Stackly on LinkedIn"
+                className="hover:scale-110 hover:text-blue-700 transition"
+              >
+                <Linkedin size={14} aria-hidden="true" />
+              </a>
+ 
+              <a
+                href="https://www.thestackly.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Stackly website"
+                className="hover:scale-110 hover:text-green-600 transition"
+              >
+                <Globe size={14} aria-hidden="true" />
+              </a>
+ 
+            </div>
+ 
+            {/* COPYRIGHT */}
+            <div className="flex flex-wrap items-center justify-center gap-6 text-[12px] text-white/70">
+              <Link href="/page-not-found" className="hover:text-white transition">
+                Terms of Use
+              </Link>
+              <Link href="/page-not-found" className="hover:text-white transition">
+                Privacy Policy
+              </Link>
+              <span>© 2018-2026 thestackly.com, Inc</span>
+            </div>
+ 
+          </div>
+ 
+        </div>
+      </footer>
+    );
+};
+
+
+const handleLinkChange = (e) => {
+    if (activeElementId) updateElement(activeElementId, { link: e.target.value });
+  };
+
+  const handleOpacityChange = (e) => {
+    if (activeElementId) {
+      const val = parseInt(e.target.value) || 0;
+      updateElement(activeElementId, { opacity: Math.min(100, Math.max(0, val)) });
+    }
+  };
+
+  const handleStyleChange = (style) => {
+    if (activeElementId) updateElement(activeElementId, { buttonStyle: style });
+  };
+
+  const handleMockAction = (action) => {
+    alert(`${action} functionality triggered successfully!`);
+  };
+
+  return (
+    <>
+      {isOpen && (
+        <div 
+          className="fixed inset-0 bg-black/40 z-20 lg:hidden"
+          onClick={() => setIsOpen(false)}
+        />
+      )}
+      <aside className={`absolute right-0 lg:relative z-30 w-[240px] lg:w-[250px] bg-white h-full border-l border-slate-200 flex flex-col shrink-0 overflow-visible transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
+        
+        <button 
+          onClick={() => setIsOpen(!isOpen)}
+          className="lg:hidden absolute -left-8 top-1/2 -translate-y-1/2 bg-white text-slate-700 p-1.5 rounded-l-md shadow-md border border-r-0 border-slate-200 cursor-pointer flex items-center justify-center w-8 h-12"
+        >
+          {isOpen ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
+        </button>
+
+        <div className="flex flex-col h-full overflow-y-auto custom-scrollbar bg-white">
+      {/* Tabs */}
+      <div className="flex px-5 pt-6 pb-4 border-b border-slate-200 items-center justify-between shrink-0">
+        <button
+          className={`flex-1 pb-3 text-center font-semibold text-[15px] transition-colors relative ${activeTab === "Button" ? "text-[#0c1b33] border-b-2 border-[#0c1b33]" : "text-slate-500 border-b-2 border-slate-200 hover:text-[#0c1b33]"}`}
+          onClick={() => setActiveTab("Button")}
+        >
+          Button
+        </button>
+        <div className="w-[1px] h-6 bg-slate-300 mx-3" />
+        <button
+          className={`flex-1 pb-3 text-center font-semibold text-[15px] transition-colors relative ${activeTab === "Style" ? "text-[#0c1b33] border-b-2 border-[#0c1b33]" : "text-slate-500 border-b-2 border-slate-200 hover:text-[#0c1b33]"}`}
+          onClick={() => setActiveTab("Style")}
+        >
+          Style
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className={`flex flex-col flex-1 relative ${!activeEl ? 'opacity-50 pointer-events-none' : 'opacity-100 transition-opacity'}`}>
+        {!activeEl && (
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center w-[85%] pointer-events-auto z-10">
+            <p className="text-sm text-[#0c1b33] font-medium bg-slate-50 p-4 rounded-lg shadow-sm border border-slate-200">
+              Select a button on the canvas to edit its properties.
+            </p>
+          </div>
+        )}
+
+        {/* --- BUTTON TAB CONTENT --- */}
+        {activeTab === "Button" && (
+          <div className="p-4 flex flex-col gap-5 border-b border-slate-200">
+            <div 
+              className="flex items-center justify-between text-[15px] font-bold text-[#0c1b33] cursor-pointer hover:opacity-80"
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+            >
+              <span>Bitone Settings</span>
+              {isSettingsOpen ? <ChevronDown size={18} className="text-[#0c1b33]" /> : <ChevronRight size={18} className="text-[#0c1b33]" />}
+            </div>
+
+            {isSettingsOpen && (
+              <div className="flex flex-col gap-5 animate-in slide-in-from-top-2 duration-200">
+                <div>
+                  <label className="block text-[13px] font-bold text-[#0c1b33] mb-2">Button Label</label>
+                  <input
+                    type="text"
+                    value={activeEl?.label || "Click Me!"}
+                    onChange={handleLabelChange}
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] text-[#0c1b33] font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-[13px] font-bold text-[#0c1b33]">Button Link</label>
+                    <Plus size={16} className="text-[#0c1b33] cursor-pointer hover:scale-110 transition" onClick={() => handleMockAction("Add dynamic link")} />
+                  </div>
+                  <input
+                    type="text"
+                    value={activeEl?.link || "#"}
+                    onChange={handleLinkChange}
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] text-[#0c1b33] font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* --- STYLE TAB CONTENT --- */}
+        {activeTab === "Style" && (
+          <>
+            {/* Section: Style & Opacity */}
+            <div className="p-4 flex flex-col gap-5 border-b border-slate-200">
+              <div 
+                className="flex items-center justify-between text-[15px] font-bold text-[#0c1b33] cursor-pointer hover:opacity-80"
+                onClick={() => setIsStyleOpen(!isStyleOpen)}
+              >
+                <span>Style</span>
+                {isStyleOpen ? <ChevronDown size={18} className="text-[#0c1b33]" /> : <ChevronRight size={18} className="text-[#0c1b33]" />}
+              </div>
+
+              {isStyleOpen && (
+                <div className="flex flex-col gap-6 animate-in slide-in-from-top-2 duration-200">
+                  <div className="flex border border-slate-300 rounded-lg p-1.5 gap-1 items-center bg-white shadow-sm">
+                    <button
+                      onClick={() => handleStyleChange("circle")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "circle" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <Circle size={16} className="text-[#0c1b33] fill-[#0c1b33]" />
+                    </button>
+                    <button
+                      onClick={() => handleStyleChange("play")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "play" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <Play size={16} className="text-[#0c1b33] fill-[#0c1b33]" />
+                    </button>
+                    <button
+                      onClick={() => handleStyleChange("square")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "square" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <RectangleHorizontal size={16} className="text-[#0c1b33]" />
+                    </button>
+                    <button
+                      onClick={() => handleStyleChange("video")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "video" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <Video size={16} className="text-[#0c1b33]" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-bold text-[#0c1b33] mb-3">Opacity</label>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 relative">
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={activeEl?.opacity ?? 100}
+                          onChange={handleOpacityChange}
+                          className="w-full h-[3px] bg-slate-300 rounded-lg appearance-none cursor-pointer accent-[#0c1b33]"
+                        />
+                      </div>
+                      <div className="border border-slate-300 rounded-md px-2 py-1 min-w-[45px] flex justify-center bg-white shadow-sm">
+                         <span className="text-[12px] font-bold text-[#0c1b33]">{activeEl?.opacity ?? 100}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Section: Position */}
+            <div className="p-4 flex flex-col gap-4">
+              <div 
+                className="flex items-center justify-between text-[15px] font-bold text-[#0c1b33] cursor-pointer hover:opacity-80"
+                onClick={() => setIsPositionOpen(!isPositionOpen)}
+              >
+                <span>Position</span>
+                {isPositionOpen ? <ChevronDown size={18} className="text-[#0c1b33]" /> : <ChevronRight size={18} className="text-[#0c1b33]" />}
+              </div>
+              
+              {isPositionOpen && (
+                <div className="border border-slate-300 rounded-lg p-2 flex items-center justify-between shadow-sm bg-white animate-in slide-in-from-top-2 duration-200">
+                  <div className="flex items-center gap-2 py-1 pl-1 cursor-pointer hover:opacity-70" onClick={() => handleMockAction("Edit Alignment")}>
+                    <span className="text-[13px] text-[#0c1b33] font-medium">{activeEl?.position || "20"}</span>
+                    <AlignLeft size={14} className="text-[#0c1b33]" />
+                  </div>
+                  <div className="flex items-center gap-2 border border-slate-300 rounded-full px-2 py-1 bg-slate-50/50">
+                    <PaintBucket size={14} className="text-[#0c1b33] cursor-pointer hover:text-blue-600 transition" onClick={() => handleMockAction("Change Fill Color")} />
+                    <FlipHorizontal size={14} className="text-[#0c1b33] cursor-pointer hover:text-blue-600 transition" onClick={() => handleMockAction("Flip Horizontally")} />
+                    <FlipVertical size={14} className="text-[#0c1b33] cursor-pointer hover:text-blue-600 transition" onClick={() => handleMockAction("Flip Vertically")} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+
+
+
+
+const blockCategories = [
+  {
+    title: 'Basic Blocks',
+    blocks: [
+      { name: 'Text', icon: <Type className="w-[18px] h-[18px] mb-1.5 text-white" strokeWidth={1.5} /> },
+      { name: 'Image', icon: <ImageIcon className="w-[18px] h-[18px] mb-1.5 text-white" strokeWidth={1.5} /> },
+      { name: 'Button', icon: <MousePointer2 className="w-[18px] h-[18px] mb-1.5 text-white" strokeWidth={1.5} /> },
+      { name: 'Video', icon: <Video className="w-[18px] h-[18px] mb-1.5 text-white" strokeWidth={1.5} /> },
+      { name: 'Divider', icon: <Minus className="w-[18px] h-[18px] mb-1.5 text-white" strokeWidth={1.5} /> },
+      { name: 'Layout', icon: <AppWindow className="w-[18px] h-[18px] mb-1.5 text-white" strokeWidth={1.5} /> },
+    ]
+  }
+];
+
+
+const blockCategories = [
+  {
+    title: 'Basic Blocks',
+    blocks: [
+      { name: 'Text', icon: <Type className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Images', icon: <ImageIcon className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Button', icon: <Minus className="w-5 h-5 mb-1" strokeWidth={1.5} /> }, // Using minus for button placeholder or rectangle
+      { name: 'Video', icon: <Video className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Divider', icon: <Minus className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Layout', icon: <AppWindow className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+    ]
+  }
+];
+
+
+const blockCategories = [
+  {
+    title: 'Basic Blocks',
+    blocks: [
+      { name: 'Text', icon: <Type className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Images', icon: <ImageIcon className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Button', icon: <Minus className="w-5 h-5 mb-1" strokeWidth={1.5} /> }, // Using minus for button placeholder or rectangle
+      { name: 'Video', icon: <Video className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Divider', icon: <Minus className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Layout', icon: <AppWindow className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+    ]
+  }
+];
+
+"\"use client\";\n\nimport React, { useState } from 'react';\nimport {\n  Search, Mic, Type, Image as ImageIcon, MousePointer2,\n  Video, Minus, AppWindow, Columns, Heading,\n  ChevronDown, Circle, ChevronLeft, ChevronRight\n} from 'lucide-react';\n\n\ncon
+<truncated 9606 bytes>
+
+"\"use client\";\nimport React, { useState } from \"react\";\nimport { ChevronDown, ChevronRight, ChevronLeft, Plus, Play, RectangleHorizontal, Video, AlignLeft, PaintBucket, FlipHorizontal, FlipVertical, Circle } from \"lucide-react\";\nimport { useBuilde
+<truncated 12079 bytes>
+
+
+const blockCategories = [
+  {
+    title: 'Basic Blocks',
+    blocks: [
+      { name: 'Text', icon: <Type className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Images', icon: <ImageIcon className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Button', icon: <Minus className="w-5 h-5 mb-1" strokeWidth={1.5} /> }, // Using minus for button placeholder or rectangle
+      { name: 'Video', icon: <Video className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Divider', icon: <Minus className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+      { name: 'Layout', icon: <AppWindow className="w-5 h-5 mb-1" strokeWidth={1.5} /> },
+    ]
+  }
+];
+
+
+
+
+
+
+
+
+
+
+
+        // --- Main App ---
+        
+
+const blockCategories = [
+  {
+    title: 'Basic Blocks',
+    blocks: [
+      { name: 'Text', icon: <Type className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+      { name: 'Image', icon: <ImageIcon className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+      { name: 'Button', icon: <MousePointer2 className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+    ]
+  },
+  {
+    title: 'Media Blocks',
+    blocks: [
+      { name: 'Video', icon: <Video className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+      { name: 'Gallery', icon: <ImageIcon className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+      { name: 'Divider', icon: <Minus className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+    ]
+  },
+  {
+    title: 'Layout Blocks',
+    blocks: [
+      { name: 'Section', icon: <AppWindow className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+      { name: 'Columns', icon: <Columns className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+      { name: 'Header', icon: <Heading className="w-[18px] h-[18px] mb-1.5 text-[#517AA5]" strokeWidth={1.5} /> },
+    ]
+  }
+];
+
+const LeftSidebar = () => {
+  const [activeTab, setActiveTab] = useState('Blocks');
+  const [openCategories, setOpenCategories] = useState([0, 1, 2]);
+  const [subTab, setSubTab] = useState('all');
+  const [isOpen, setIsOpen] = useState(false);
+
+  const addBlock = (type: string) => {
+    console.log(`Add block: ${type}`);
+  };
+
+  const toggleCategory = (idx: number) => {
+    setOpenCategories(prev =>
+      prev.includes(idx) ? prev.filter(i => i !== idx) : [...prev, idx]
+    );
+  };
+
+  return (
+    <>
+      {isOpen && (
+        <div 
+          className="fixed inset-0 bg-black/40 z-20 lg:hidden"
+          onClick={() => setIsOpen(false)}
+        />
+      )}
+      <aside className={`absolute lg:relative z-30 h-full w-[240px] lg:w-[185px] bg-[#1A2B4C] text-white flex flex-col shrink-0 transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} shadow-[2px_0_10px_rgba(0,0,0,0.1)] lg:rounded-tr-[2.5rem] lg:mt-[-10px] lg:pt-[10px]`}>
+        
+        <button 
+          onClick={() => setIsOpen(!isOpen)}
+          className="lg:hidden absolute -right-8 top-1/2 -translate-y-1/2 bg-[#1A2B4C] text-white p-1.5 rounded-r-md shadow-md border border-l-0 border-[#4E627C] cursor-pointer flex items-center justify-center w-8 h-12"
+        >
+          {isOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+        </button>
+
+        <div className="flex flex-col h-full w-full pl-4 pr-4">
+
+      {/* Tabs */}
+      <div className="flex items-center pt-8 pb-4">
+        <button
+          onClick={() => setActiveTab('Blocks')}
+          className={`pb-1 text-sm font-semibold cursor-pointer ${activeTab === 'Blocks' ? 'text-white border-b-2 border-white' : 'text-[#8495A5] border-b-2 border-transparent hover:text-white'}`}
+        >
+          Blocks
+        </button>
+        <span className="text-[#4E627C] mx-2 mb-1">|</span>
+        <button
+          onClick={() => setActiveTab('Pages')}
+          className={`pb-1 text-sm font-medium cursor-pointer ${activeTab === 'Pages' ? 'text-white border-b border-[#4E627C]' : 'text-[#8495A5] border-b border-[#4E627C] hover:text-white'}`}
+        >
+          Pages
+        </button>
+      </div>
+
+      {/* Search */}
+      <div className="py-2 mb-4">
+        <div className="bg-[#F6F4EB] rounded-[10px] flex items-center px-3 py-2">
+          <Search className="w-4 h-4 text-[#517AA5] mr-2 shrink-0" strokeWidth={2} />
+          <input
+            type="text"
+            placeholder="Search Blocks..."
+            className="bg-transparent border-none outline-none w-full text-xs font-medium text-[#517AA5] placeholder:text-[#517AA5]/70"
+          />
+          <Mic className="w-4 h-4 text-[#517AA5] ml-1 shrink-0" strokeWidth={2} />
+        </div>
+      </div>
+
+      {/* Sidebar Content Area */}
+      <div className="flex-1 overflow-y-auto no-scrollbar pb-3 pr-2 -mr-2">
+        {activeTab === 'Blocks' ? (
+          /* Blocks Content */
+          <>
+            {blockCategories.map((cat, idx) => {
+              const isCategoryOpen = openCategories.includes(idx);
+              return (
+                <div key={idx} className="mb-6">
+                  <div
+                    className="flex items-center justify-between cursor-pointer mb-3.5"
+                    onClick={() => toggleCategory(idx)}
+                  >
+                    <span className="font-semibold text-[15px]">{cat.title}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-white transition-transform ${isCategoryOpen ? 'rotate-180' : ''}`}
+                      strokeWidth={2}
+                    />
+                  </div>
+
+                  {isCategoryOpen && (
+                    <>
+                      <div className="grid grid-cols-3 gap-2">
+                        {cat.blocks.map((block, bIdx) => (
+                          <div
+                            key={bIdx}
+                            onClick={() => addBlock(block.name)}
+                            className="bg-[#FAF8ED] rounded-xl flex flex-col items-center justify-center pt-2 pb-1.5 cursor-pointer shadow-sm border border-[#E8E6DB] hover:ring-2 hover:ring-[#517AA5] hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+                          >
+                            {block.icon}
+                            <span className="text-[10px] font-semibold text-[#517AA5]">{block.name}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {idx === 0 && (
+                        <div className="mt-4 bg-[#F6F4EB] rounded-[8px] p-[3px] flex items-center">
+                          <button 
+                            onClick={() => setSubTab('all')}
+                            className={`flex-[1.5] text-[11px] font-semibold py-[6px] rounded-[6px] transition-colors cursor-pointer ${subTab === 'all' ? 'bg-white text-[#517AA5] shadow-sm' : 'text-[#8495A5] hover:text-[#517AA5] bg-transparent'}`}
+                          >
+                            All Bosie
+                          </button>
+                          <button 
+                            onClick={() => setSubTab('next')}
+                            className={`flex-1 text-[11px] font-semibold py-[6px] rounded-[6px] transition-colors cursor-pointer ${subTab === 'next' ? 'bg-white text-[#517AA5] shadow-sm' : 'text-[#8495A5] hover:text-[#517AA5] bg-transparent'}`}
+                          >
+                            Next
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        ) : (
+          /* Pages Content */
+          <div className="flex flex-col gap-3">
+            <div className="bg-[#1A2B4C] border border-[#4E627C] rounded-lg p-3 cursor-pointer hover:bg-[#1f345c] hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300">
+              <span className="text-sm font-medium text-white">Home Page</span>
+            </div>
+            <div className="bg-[#1A2B4C] border border-[#4E627C] rounded-lg p-3 cursor-pointer hover:bg-[#1f345c] hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300">
+              <span className="text-sm font-medium text-[#8495A5]">About Us</span>
+            </div>
+            <div className="bg-[#1A2B4C] border border-[#4E627C] rounded-lg p-3 cursor-pointer hover:bg-[#1f345c] hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300">
+              <span className="text-sm font-medium text-[#8495A5]">Contact</span>
+            </div>
+            <button className="text-sm font-semibold text-[#517AA5] border border-dashed border-[#517AA5] rounded-lg py-2 mt-4 hover:bg-[#517AA5]/10 hover:shadow-sm active:scale-95 transition-all duration-300">
+              + Add New Page
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Help Button */}
+      <div className="pb-6 bg-[#1A2B4C]">
+        <button 
+          onClick={() => alert('Help Center opened!')}
+          className="cursor-pointer flex items-center justify-between w-full rounded-xl bg-[#F5F2DF] px-4 py-2 text-[#517AA5] shadow-sm hover:bg-[#EBE7Ce] hover:scale-105 hover:shadow-md active:scale-95 transition-all duration-300"
+        >
+          <div className="flex items-center gap-2">
+            <svg width="18" height="22" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M9 3C6 3 5 5 5 7V17C5 20 7 21 9 21H13C16 21 18 10 18 8C18 5 16 3 13 3H9Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+
+            <span className="text-[15px] font-semibold">Help</span>
+          </div>
+
+          <Circle className="h-[18px] w-[18px] opacity-70" strokeWidth={2} />
+        </button>
+      </div>
+
+        </div>
+      </aside>
+    </>
+  );
+};
+
+
+
+
+function MainCanvas() {
+  const { elements, activeElementId, setActiveElementId, undo, redo, historyStack, futureStack } = useBuilder();
+
+  const mountainSrc1 = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80";
+  const mountainSrc2 = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&q=80";
+
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Dynamic button styles mapper
+  const getStyleClass = (style: BuilderElement["buttonStyle"]) => {
+    switch (style) {
+      case "circle": return "rounded-full";
+      case "square": return "rounded-none";
+      case "video": return "rounded-lg border-2 border-dashed";
+      case "play": return "rounded-tr-xl rounded-bl-xl";
+      default: return "rounded-md";
+    }
+  };
+
+  const handleAction = (action: string) => {
+    alert(`${action} functionality triggered successfully!`);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // In a fully functional app, this would upload the file to a server or process it locally.
+      alert(`Successfully selected file: ${file.name}`);
+    }
+    // Reset input so the same file can be selected again if needed
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const triggerFileUpload = () => {
+    fileInputRef.current?.click();
+  };
+
+  return (
+    <main className="flex-1 bg-[#f0f2f5] flex flex-col h-full overflow-hidden relative">
+      {/* Hidden File Input */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileChange} 
+        className="hidden" 
+        accept="image/*,video/*"
+      />
+
+      {/* Top Bar */}
+      <div className="h-[60px] sm:h-[68px] bg-white border-b border-slate-200 flex items-center justify-between px-3 sm:px-6 shrink-0 shadow-sm z-10 mx-2 sm:mx-4 mt-2 sm:mt-4 rounded-t-xl">
+        <div className="flex justify-between items-center w-full gap-2 sm:gap-0">
+          {/* Left area */}
+          <button 
+            onClick={() => handleAction("Switch Website")}
+            className="flex items-center gap-1 sm:gap-2 text-slate-800 font-bold hover:text-blue-600 transition-colors cursor-pointer shrink-0"
+          >
+            <span className="text-[13px] sm:text-[15px] border-b-2 border-[#0c1b33] pb-0.5 whitespace-nowrap">My Website</span>
+            <ChevronDown size={18} className="text-slate-500 mb-0.5 w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+          </button>
+
+          {/* Middle area - Undo/Redo */}
+          <div className="flex items-center border border-slate-300 rounded-md overflow-hidden shrink-0">
+            <button 
+              onClick={undo}
+              disabled={historyStack.length <= 1}
+              className={`px-2 sm:px-3 py-1.5 transition-colors border-r border-slate-300 ${historyStack.length > 1 ? 'text-slate-700 hover:bg-slate-100 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
+            >
+              <Undo2 size={18} className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+            </button>
+            <button 
+              onClick={redo}
+              disabled={futureStack.length === 0}
+              className={`px-2 sm:px-3 py-1.5 transition-colors ${futureStack.length > 0 ? 'text-slate-700 hover:bg-slate-100 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
+            >
+              <Redo2 size={18} className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+            </button>
+          </div>
+
+          {/* Right area - Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
+            <button onClick={() => handleAction("Save Draft")} className="px-2 sm:px-2.5 lg:px-4 py-1.5 text-[14px] font-semibold text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer" title="Save Draft">
+              <Save size={16} className="lg:hidden" />
+              <span className="hidden lg:inline">Save Draft</span>
+            </button>
+            <button onClick={() => handleAction("Preview")} className="px-2 sm:px-2.5 lg:px-4 py-1.5 text-[14px] font-semibold text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer" title="Preview">
+              <Eye size={16} />
+              <span className="hidden lg:inline">Preview</span>
+            </button>
+            <button onClick={() => handleAction("Publish")} className="px-2 sm:px-2.5 lg:px-4 py-1.5 text-[14px] font-semibold text-white bg-[#0c1b33] rounded-md hover:bg-blue-900 transition-colors flex items-center gap-2 cursor-pointer" title="Publish">
+              <span className="hidden lg:inline">Publish</span>
+              <Send size={15} className="-mt-0.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Canvas Area */}
+      <div className="flex-1 overflow-y-auto px-4 pb-10 custom-scrollbar" onClick={() => setActiveElementId(null)}>
+        {/* Editor Container */}
+        <div className="bg-white rounded-b-xl shadow-sm border border-slate-200 border-t-0 p-8 min-h-[calc(100%-8px)]" onClick={(e) => e.stopPropagation()}>
+          {/* Image Blocks Section */}
+          <div className="border border-slate-200 rounded-lg p-6 relative">
+            <h2 className="text-[#0c1b33] font-bold pb-4 border-b border-slate-100 text-[15px] mb-6 flex justify-between">
+              Image Blocks
+              <button className="text-slate-600 hover:text-slate-900 cursor-pointer" onClick={() => handleAction("Close Panel")}>
+                 <X size={20} className="stroke-[2.5]" />
+              </button>
+            </h2>
+
+            {/* Image Panel */}
+            <h3 className="text-[#0c1b33] font-bold text-[14px] mb-4">Image Panel</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+              
+              {/* Card 1 - Upload Generic */}
+              <div className="bg-white rounded-lg shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)] border border-slate-100 p-4 pb-5 flex flex-col items-center">
+                <div 
+                  className="w-full aspect-video bg-[#a5b4fc] bg-opacity-40 rounded-lg flex items-center justify-center mb-4 cursor-pointer hover:opacity-80 transition"
+                  onClick={(e) => { e.stopPropagation(); triggerFileUpload(); }}
+                >
+                  <ImageIcon size={64} className="text-white" />
+                </div>
+                <p className="text-slate-600 text-[13px] mb-4 font-medium">Upload izze. Timraes</p>
+                <div className="w-full relative">
+                  {activeElementId === "btn-1" && <div className="absolute -inset-1.5 border-2 border-blue-500 rounded pointer-events-none" />}
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); setActiveElementId("btn-1"); triggerFileUpload(); }}
+                    className={`w-full py-2.5 bg-[#0c1b33] text-white text-[13px] font-medium transition-all duration-300 cursor-pointer ${getStyleClass(elements["btn-1"].buttonStyle)}`}
+                    style={{ opacity: elements["btn-1"].opacity / 100 }}
+                  >
+                    {elements["btn-1"].label}
+                  </button>
+                </div>
+              </div>
+
+              {/* Card 2 - Mountain Image 1 */}
+              <div className="bg-white rounded-lg shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)] border border-slate-100 p-4 pb-5 flex flex-col items-center">
+                <div 
+                  className="w-full aspect-video rounded-lg overflow-hidden mb-4 cursor-pointer hover:opacity-80 transition"
+                  onClick={(e) => { e.stopPropagation(); triggerFileUpload(); }}
+                >
+                   <img src={mountainSrc1} alt="Mountain view" className="w-full h-full object-cover" />
+                </div>
+                <p className="text-slate-600 text-[13px] mb-4 font-medium">Upload izze. Timraes</p>
+                <div className="w-full relative">
+                  {activeElementId === "btn-2" && <div className="absolute -inset-1.5 border-2 border-blue-500 rounded pointer-events-none" />}
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); setActiveElementId("btn-2"); triggerFileUpload(); }}
+                    className={`w-full py-2.5 bg-white text-slate-700 border border-slate-300 text-[13px] font-medium transition-all duration-300 hover:bg-slate-50 cursor-pointer ${getStyleClass(elements["btn-2"].buttonStyle)}`}
+                    style={{ opacity: elements["btn-2"].opacity / 100 }}
+                  >
+                    {elements["btn-2"].label}
+                  </button>
+                </div>
+              </div>
+
+              {/* Card 3 - Mountain Image 2 */}
+              <div className="bg-white rounded-lg shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)] border border-slate-100 p-4 pb-5 flex flex-col items-center">
+                <div 
+                  className="w-full aspect-video rounded-lg overflow-hidden mb-4 cursor-pointer hover:opacity-80 transition"
+                  onClick={(e) => { e.stopPropagation(); triggerFileUpload(); }}
+                >
+                   <img src={mountainSrc2} alt="Mountain scenery" className="w-full h-full object-cover" />
+                </div>
+                <p className="text-slate-600 text-[13px] mb-4 font-medium">Upload izze. Timraes</p>
+                <div className="w-full relative">
+                  {activeElementId === "btn-3" && <div className="absolute -inset-1.5 border-2 border-blue-500 rounded pointer-events-none" />}
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); setActiveElementId("btn-3"); triggerFileUpload(); }}
+                    className={`w-full py-2.5 bg-white text-slate-700 border border-slate-300 text-[13px] font-medium transition-all duration-300 hover:bg-slate-50 cursor-pointer ${getStyleClass(elements["btn-3"].buttonStyle)}`}
+                    style={{ opacity: elements["btn-3"].opacity / 100 }}
+                  >
+                    {elements["btn-3"].label}
+                  </button>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Image Gallery */}
+            <h3 className="text-[#0c1b33] font-bold text-[14px] mb-4">Image Gallery</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 border border-slate-200 rounded-lg p-6">
+              
+              {/* Gallery Format 1 */}
+              <div 
+                className="flex flex-col items-center cursor-pointer hover:opacity-80 transition p-2 rounded hover:bg-slate-50"
+                onClick={(e) => { e.stopPropagation(); handleAction("Edit Gallery Formatting"); }}
+              >
+                <div className="flex gap-2 w-full mb-4 h-32 pointer-events-none">
+                  <div className="flex-[1] rounded-md overflow-hidden"><img src={mountainSrc1} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="flex-[1] rounded-md overflow-hidden"><img src={mountainSrc2} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="flex-[1] rounded-md overflow-hidden"><img src={mountainSrc1} className="w-full h-full object-cover" alt="mountains"/></div>
+                </div>
+                <p className="text-[#0c1b33] font-bold text-[14px]">Add Your Heading Here</p>
+              </div>
+
+              {/* Gallery Format 2 (6 smaller images with text skeleton) */}
+              <div 
+                className="flex flex-col w-full cursor-pointer hover:opacity-80 transition p-2 rounded hover:bg-slate-50"
+                onClick={(e) => { e.stopPropagation(); handleAction("Edit Grid Formatting"); }}
+              >
+                <div className="grid grid-cols-6 gap-1.5 mb-6 h-[72px] pointer-events-none">
+                  <div className="rounded-sm overflow-hidden"><img src={mountainSrc1} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="rounded-sm overflow-hidden"><img src={mountainSrc2} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="rounded-sm overflow-hidden"><img src={mountainSrc1} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="rounded-sm overflow-hidden"><img src={mountainSrc2} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="rounded-sm overflow-hidden"><img src={mountainSrc1} className="w-full h-full object-cover" alt="mountains"/></div>
+                  <div className="rounded-sm overflow-hidden"><img src={mountainSrc2} className="w-full h-full object-cover" alt="mountains"/></div>
+                </div>
+                
+                {/* Skeleton Text */}
+                <div className="flex flex-col items-center gap-2 opacity-60 pointer-events-none">
+                     <div className="h-1 bg-slate-300 rounded w-16 mb-2"></div>
+                     <div className="h-2 bg-slate-300 rounded w-full"></div>
+                     <div className="h-2 bg-slate-300 rounded w-[90%]"></div>
+                     <div className="h-2 bg-slate-300 rounded w-[95%]"></div>
+                     <div className="h-2 bg-slate-300 rounded w-[80%]"></div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+
+function RightSidebar() {
+  const [activeTab, setActiveTab] = useState("Button");
+  const { elements, activeElementId, updateElement } = useBuilder();
+
+  // Accordion states
+  const [isSettingsOpen, setIsSettingsOpen] = useState(true);
+  const [isStyleOpen, setIsStyleOpen] = useState(true);
+  const [isPositionOpen, setIsPositionOpen] = useState(true);
+
+  // If no element is selected, or the selected element isn't available, we show a default placeholder state
+  const activeEl = activeElementId ? elements[activeElementId] : null;
+
+  const handleLabelChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (activeElementId) updateElement(activeElementId, { label: e.target.value });
+  };
+
+  const handleLinkChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (activeElementId) updateElement(activeElementId, { link: e.target.value });
+  };
+
+  const handleOpacityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (activeElementId) {
+      const val = parseInt(e.target.value) || 0;
+      updateElement(activeElementId, { opacity: Math.min(100, Math.max(0, val)) });
+    }
+  };
+
+  const handleStyleChange = (style: ElementStyle) => {
+    if (activeElementId) updateElement(activeElementId, { buttonStyle: style });
+  };
+
+  const handleMockAction = (action: string) => {
+    alert(`${action} functionality triggered successfully!`);
+  };
+
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      {isOpen && (
+        <div 
+          className="fixed inset-0 bg-black/40 z-20 lg:hidden"
+          onClick={() => setIsOpen(false)}
+        />
+      )}
+      <aside className={`absolute right-0 lg:relative z-30 w-[240px] lg:w-[250px] bg-white h-full border-l border-slate-200 flex flex-col shrink-0 overflow-visible transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
+        
+        <button 
+          onClick={() => setIsOpen(!isOpen)}
+          className="lg:hidden absolute -left-8 top-1/2 -translate-y-1/2 bg-white text-slate-700 p-1.5 rounded-l-md shadow-md border border-r-0 border-slate-200 cursor-pointer flex items-center justify-center w-8 h-12"
+        >
+          {isOpen ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
+        </button>
+
+        <div className="flex flex-col h-full overflow-y-auto custom-scrollbar bg-white">
+      {/* Tabs */}
+      <div className="flex px-5 pt-6 pb-4 border-b border-slate-200 items-center justify-between shrink-0">
+        <button
+          className={`flex-1 pb-3 text-center font-semibold text-[15px] transition-colors relative ${activeTab === "Button" ? "text-[#0c1b33] border-b-2 border-[#0c1b33]" : "text-slate-500 border-b-2 border-slate-200 hover:text-[#0c1b33]"}`}
+          onClick={() => setActiveTab("Button")}
+        >
+          Button
+        </button>
+        <div className="w-[1px] h-6 bg-slate-300 mx-3" />
+        <button
+          className={`flex-1 pb-3 text-center font-semibold text-[15px] transition-colors relative ${activeTab === "Style" ? "text-[#0c1b33] border-b-2 border-[#0c1b33]" : "text-slate-500 border-b-2 border-slate-200 hover:text-[#0c1b33]"}`}
+          onClick={() => setActiveTab("Style")}
+        >
+          Style
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className={`flex flex-col flex-1 relative ${!activeEl ? 'opacity-50 pointer-events-none' : 'opacity-100 transition-opacity'}`}>
+        {!activeEl && (
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center w-[85%] pointer-events-auto z-10">
+            <p className="text-sm text-[#0c1b33] font-medium bg-slate-50 p-4 rounded-lg shadow-sm border border-slate-200">
+              Select a button on the canvas to edit its properties.
+            </p>
+          </div>
+        )}
+
+        {/* --- BUTTON TAB CONTENT --- */}
+        {activeTab === "Button" && (
+          <div className="p-4 flex flex-col gap-5 border-b border-slate-200">
+            <div 
+              className="flex items-center justify-between text-[15px] font-bold text-[#0c1b33] cursor-pointer hover:opacity-80"
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+            >
+              <span>Bitone Settings</span>
+              {isSettingsOpen ? <ChevronDown size={18} className="text-[#0c1b33]" /> : <ChevronRight size={18} className="text-[#0c1b33]" />}
+            </div>
+
+            {isSettingsOpen && (
+              <div className="flex flex-col gap-5 animate-in slide-in-from-top-2 duration-200">
+                <div>
+                  <label className="block text-[13px] font-bold text-[#0c1b33] mb-2">Button Label</label>
+                  <input
+                    type="text"
+                    value={activeEl?.label || "Click Me!"}
+                    onChange={handleLabelChange}
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] text-[#0c1b33] font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-[13px] font-bold text-[#0c1b33]">Button Link</label>
+                    <Plus size={16} className="text-[#0c1b33] cursor-pointer hover:scale-110 transition" onClick={() => handleMockAction("Add dynamic link")} />
+                  </div>
+                  <input
+                    type="text"
+                    value={activeEl?.link || "#"}
+                    onChange={handleLinkChange}
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] text-[#0c1b33] font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* --- STYLE TAB CONTENT --- */}
+        {activeTab === "Style" && (
+          <>
+            {/* Section: Style & Opacity */}
+            <div className="p-4 flex flex-col gap-5 border-b border-slate-200">
+              <div 
+                className="flex items-center justify-between text-[15px] font-bold text-[#0c1b33] cursor-pointer hover:opacity-80"
+                onClick={() => setIsStyleOpen(!isStyleOpen)}
+              >
+                <span>Style</span>
+                {isStyleOpen ? <ChevronDown size={18} className="text-[#0c1b33]" /> : <ChevronRight size={18} className="text-[#0c1b33]" />}
+              </div>
+
+              {isStyleOpen && (
+                <div className="flex flex-col gap-6 animate-in slide-in-from-top-2 duration-200">
+                  <div className="flex border border-slate-300 rounded-lg p-1.5 gap-1 items-center bg-white shadow-sm">
+                    <button
+                      onClick={() => handleStyleChange("circle")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "circle" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <Circle size={16} className="text-[#0c1b33] fill-[#0c1b33]" />
+                    </button>
+                    <button
+                      onClick={() => handleStyleChange("play")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "play" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <Play size={16} className="text-[#0c1b33] fill-[#0c1b33]" />
+                    </button>
+                    <button
+                      onClick={() => handleStyleChange("square")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "square" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <RectangleHorizontal size={16} className="text-[#0c1b33]" />
+                    </button>
+                    <button
+                      onClick={() => handleStyleChange("video")}
+                      className={`flex-1 flex justify-center py-1.5 rounded-md transition-colors ${activeEl?.buttonStyle === "video" ? "border-2 border-[#0c1b33] shadow-sm" : "border-2 border-transparent hover:bg-slate-50"}`}
+                    >
+                      <Video size={16} className="text-[#0c1b33]" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-bold text-[#0c1b33] mb-3">Opacity</label>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 relative">
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={activeEl?.opacity ?? 100}
+                          onChange={handleOpacityChange}
+                          className="w-full h-[3px] bg-slate-300 rounded-lg appearance-none cursor-pointer accent-[#0c1b33]"
+                        />
+                      </div>
+                      <div className="border border-slate-300 rounded-md px-2 py-1 min-w-[45px] flex justify-center bg-white shadow-sm">
+                         <span className="text-[12px] font-bold text-[#0c1b33]">{activeEl?.opacity ?? 100}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Section: Position */}
+            <div className="p-4 flex flex-col gap-4">
+              <div 
+                className="flex items-center justify-between text-[15px] font-bold text-[#0c1b33] cursor-pointer hover:opacity-80"
+                onClick={() => setIsPositionOpen(!isPositionOpen)}
+              >
+                <span>Position</span>
+                {isPositionOpen ? <ChevronDown size={18} className="text-[#0c1b33]" /> : <ChevronRight size={18} className="text-[#0c1b33]" />}
+              </div>
+              
+              {isPositionOpen && (
+                <div className="border border-slate-300 rounded-lg p-2 flex items-center justify-between shadow-sm bg-white animate-in slide-in-from-top-2 duration-200">
+                  <div className="flex items-center gap-2 py-1 pl-1 cursor-pointer hover:opacity-70" onClick={() => handleMockAction("Edit Alignment")}>
+                    <span className="text-[13px] text-[#0c1b33] font-medium">{activeEl?.position || "20"}</span>
+                    <AlignLeft size={14} className="text-[#0c1b33]" />
+                  </div>
+                  <div className="flex items-center gap-2 border border-slate-300 rounded-full px-2 py-1 bg-slate-50/50">
+                    <PaintBucket size={14} className="text-[#0c1b33] cursor-pointer hover:text-blue-600 transition" onClick={() => handleMockAction("Change Fill Color")} />
+                    <FlipHorizontal size={14} className="text-[#0c1b33] cursor-pointer hover:text-blue-600 transition" onClick={() => handleMockAction("Flip Horizontally")} />
+                    <FlipVertical size={14} className="text-[#0c1b33] cursor-pointer hover:text-blue-600 transition" onClick={() => handleMockAction("Flip Vertically")} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function App() {
+            return (
+                <NavigationProvider>
+                    <BuilderProvider>
+                        <div className="w-full flex flex-col">
+                            <Navbar />
+                            <div className="flex w-full h-[calc(100vh-68px)] relative overflow-hidden">
+                                <div className="hidden lg:block h-full z-10 shrink-0">
+                                    <LeftSidebar />
+                                </div>
+                                <LeftSidebar />
+                                <MainCanvas />
+                                <RightSidebar />
+                                <div className="hidden lg:block h-full z-10 shrink-0">
+                                    <RightSidebar />
+                                </div>
+                            </div>
+                            <Footer />
+                        </div>
+                    </BuilderProvider>
+                </NavigationProvider>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
